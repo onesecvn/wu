@@ -1,0 +1,39 @@
+name: wu-build
+on:
+  push:
+    branches:
+      - wu
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+jobs:
+  bundle_mac:
+    runs-on: macos-15
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        run: rustup show
+      - name: Install lld
+        run: brew install lld
+      - name: Use the stable release channel
+        run: echo stable > crates/wu/RELEASE_CHANNEL
+      - name: Bundle
+        env:
+          # Without this the build polls dstrml/wu releases and replaces itself
+          # with an upstream build that lacks this branch's changes.
+          ZED_UPDATE_EXPLANATION: This is a custom build of the wu branch of ${{ github.repository }}. Download a newer build from its GitHub Actions to update.
+        run: script/bundle-mac aarch64-apple-darwin
+      - name: Check that every string and command has its Chinese text
+        run: script/check-translations --binary target/aarch64-apple-darwin/release/wu
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wu-macos-aarch64-${{ github.run_number }}
+          path: target/aarch64-apple-darwin/release/Wu-aarch64.dmg
+          if-no-files-found: error
