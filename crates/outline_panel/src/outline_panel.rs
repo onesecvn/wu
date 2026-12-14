@@ -119,6 +119,7 @@ pub struct OutlinePanel {
     workspace: WeakEntity<Workspace>,
     active: bool,
     pinned: bool,
+    is_hovered: bool,
     scroll_handle: UniformListScrollHandle,
     rendered_entries_len: usize,
     context_menu: Option<(Entity<ContextMenu>, Point<Pixels>, Subscription)>,
@@ -1253,6 +1254,7 @@ impl OutlinePanel {
                 mode: ItemsDisplayMode::Outline,
                 active: serialized.and_then(|s| s.active).unwrap_or(false),
                 pinned: false,
+                is_hovered: false,
                 workspace: workspace_handle,
                 project,
                 fs: workspace.app_state().fs.clone(),
@@ -5780,7 +5782,11 @@ impl Render for OutlinePanel {
         let pinned = self.pinned;
         let settings = OutlinePanelSettings::get_global(cx);
         let indent_size = settings.indent_size;
-        let show_indent_guides = settings.indent_guides.show == ShowIndentGuides::Always;
+        let show_indent_guides = match settings.indent_guides.show {
+            ShowIndentGuides::Always => true,
+            ShowIndentGuides::Hover => self.is_hovered,
+            ShowIndentGuides::Never => false,
+        };
 
         let search_query = match &self.mode {
             ItemsDisplayMode::Search(search_query) => Some(search_query),
@@ -5791,6 +5797,14 @@ impl Render for OutlinePanel {
 
         v_flex()
             .id("outline-panel")
+            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                this.is_hovered = *hovered;
+                if OutlinePanelSettings::get_global(cx).indent_guides.show
+                    == ShowIndentGuides::Hover
+                {
+                    cx.notify();
+                }
+            }))
             .size_full()
             .overflow_hidden()
             .relative()

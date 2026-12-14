@@ -158,6 +158,7 @@ pub struct ProjectPanel {
     // An update loop that keeps incrementing/decrementing scroll offset while there is a dragged entry that's
     // hovered over the start/end of a list.
     hover_scroll_task: Option<Task<()>>,
+    is_hovered: bool,
     rendered_entries_len: usize,
     folded_directory_drag_target: Option<FoldedDirectoryDragTarget>,
     drag_target_entry: Option<DragTarget>,
@@ -922,6 +923,7 @@ impl ProjectPanel {
             let mut this = Self {
                 project: project.clone(),
                 hover_scroll_task: None,
+                is_hovered: false,
                 fs: workspace.app_state().fs.clone(),
                 focus_handle,
                 rendered_entries_len: 0,
@@ -7899,7 +7901,11 @@ impl Render for ProjectPanel {
         let project = self.project.read(cx);
         let panel_settings = ProjectPanelSettings::get_global(cx);
         let indent_size = panel_settings.indent_size;
-        let show_indent_guides = panel_settings.indent_guides.show == ShowIndentGuides::Always;
+        let show_indent_guides = match panel_settings.indent_guides.show {
+            ShowIndentGuides::Always => true,
+            ShowIndentGuides::Hover => self.is_hovered,
+            ShowIndentGuides::Never => false,
+        };
         let horizontal_scroll = panel_settings.scrollbar.horizontal_scroll;
         let show_sticky_entries = {
             if panel_settings.sticky_scroll {
@@ -8513,7 +8519,25 @@ impl Render for ProjectPanel {
                     )
                     .with_priority(3)
                 }))
+                // The blank area and sticky entries block the mouse from the
+                // panel behind them, so the hover is tracked on a layer above.
+                .child(
+                    div()
+                        .id("project-panel-hover-area")
+                        .absolute()
+                        .inset_0()
+                        .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                            this.is_hovered = *hovered;
+                            if ProjectPanelSettings::get_global(cx).indent_guides.show
+                                == ShowIndentGuides::Hover
+                            {
+                                cx.notify();
+                            }
+                        })),
+                )
         } else {
+            // The empty view has no hover listener to clear this when the mouse leaves.
+            self.is_hovered = false;
             let focus_handle = self.focus_handle(cx);
             let workspace = self.workspace.clone();
             let workspace_clone = self.workspace.clone();

@@ -12511,6 +12511,59 @@ async fn test_focus_follows_mouse_into_blank_area(cx: &mut gpui::TestAppContext)
     });
 }
 
+#[gpui::test]
+async fn test_indent_guides_follow_mouse_with_hover_setting(cx: &mut gpui::TestAppContext) {
+    init_test_with_editor(cx);
+    cx.update(|cx| {
+        cx.update_global::<SettingsStore, _>(|store, cx| {
+            store.update_user_settings(cx, |settings| {
+                settings.project_panel.get_or_insert_default().indent_guides =
+                    Some(settings::ProjectPanelIndentGuidesSettings {
+                        show: Some(ShowIndentGuides::Hover),
+                    });
+            });
+        });
+    });
+
+    let fs = FakeFs::new(cx.executor());
+    fs.insert_tree(path!("/root"), json!({ "dir": { "a.txt": "" } }))
+        .await;
+
+    let project = Project::test(fs.clone(), [path!("/root").as_ref()], cx).await;
+    let window = cx.add_window(|window, cx| MultiWorkspace::test_new(project.clone(), window, cx));
+    let workspace = window
+        .read_with(cx, |mw, _| mw.workspace().clone())
+        .unwrap();
+    let cx = &mut VisualTestContext::from_window(window.into(), cx);
+    let panel = workspace.update_in(cx, |workspace, window, cx| {
+        let panel = ProjectPanel::new(workspace, window, cx);
+        workspace.add_panel(panel.clone(), window, cx);
+        workspace.open_panel::<ProjectPanel>(window, cx);
+        panel
+    });
+    cx.run_until_parked();
+
+    panel.read_with(cx, |panel, _| {
+        assert!(!panel.is_hovered, "Nothing hovers the panel yet");
+    });
+
+    // The project panel lives in the left dock by default, past the activity bar.
+    cx.simulate_mouse_move(point(px(150.), px(600.)), None, Modifiers::none());
+    cx.run_until_parked();
+    panel.read_with(cx, |panel, _| {
+        assert!(panel.is_hovered, "Indent guides should show while hovered");
+    });
+
+    cx.simulate_mouse_move(point(px(900.), px(300.)), None, Modifiers::none());
+    cx.run_until_parked();
+    panel.read_with(cx, |panel, _| {
+        assert!(
+            !panel.is_hovered,
+            "Indent guides should hide once the mouse leaves the panel"
+        );
+    });
+}
+
 pub(crate) fn init_test(cx: &mut TestAppContext) {
     cx.update(|cx| {
         let settings_store = SettingsStore::test(cx);

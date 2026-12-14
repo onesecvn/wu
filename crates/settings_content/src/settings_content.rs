@@ -1034,6 +1034,7 @@ pub enum DockSide {
 #[serde(rename_all = "snake_case")]
 pub enum ShowIndentGuides {
     Always,
+    Hover,
     Never,
 }
 

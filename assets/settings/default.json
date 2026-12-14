@@ -940,11 +940,13 @@
     // Settings related to indent guides in the project panel.
     "indent_guides": {
       // When to show indent guides in the project panel.
-      // This setting can take two values:
+      // This setting can take three values:
       //
       // 1. Always show indent guides:
       //    "always"
-      // 2. Never show indent guides:
+      // 2. Show indent guides only while the mouse is over the panel:
+      //    "hover"
+      // 3. Never show indent guides:
       //    "never"
       "show": "always",
     },
@@ -1046,11 +1048,13 @@
     // Settings related to indent guides in the outline panel.
     "indent_guides": {
       // When to show indent guides in the outline panel.
-      // This setting can take two values:
+      // This setting can take three values:
       //
       // 1. Always show indent guides:
       //    "always"
-      // 2. Never show indent guides:
+      // 2. Show indent guides only while the mouse is over the panel:
+      //    "hover"
+      // 3. Never show indent guides:
       //    "never"
       "show": "always",
     },
