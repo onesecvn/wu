@@ -16,6 +16,9 @@ env:
   CARGO_INCREMENTAL: '0'
 jobs:
   prepare:
+    # A "Release x.y.z" commit is built by the run of its v* tag, so the
+    # branch push skips it instead of building the same commit twice.
+    if: github.ref_type == 'tag' || !startsWith(github.event.head_commit.message, 'Release ')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
