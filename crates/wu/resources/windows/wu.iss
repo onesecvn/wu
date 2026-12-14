@@ -5,7 +5,7 @@ AppVerName={#AppDisplayName}
 AppPublisher=Farshed
 AppPublisherURL=https://github.com/dstrml/wu
 AppSupportURL=https://github.com/dstrml/wu/issues
-AppUpdatesURL=https://github.com/dstrml/wu/releases
+AppUpdatesURL=https://github.com/onesecvn/wu/releases
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
@@ -1599,7 +1599,7 @@ begin
     exit;
   RegWriteStringValue(HKCU, 'Software\{#RegValueName}', StaleInstallDirValue, ExtractFileDir(ExpandConstant('{src}')));
   if MsgBox(CustomMessage('UpdateNeedsReinstall'), mbInformation, MB_YESNO) = IDYES then
-    ShellExec('open', 'https://github.com/dstrml/wu/releases/latest', '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
+    ShellExec('open', 'https://github.com/onesecvn/wu/releases/latest', '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
   Abort;
 end;
 

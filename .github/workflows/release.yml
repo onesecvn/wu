@@ -32,6 +32,9 @@ env:
   CARGO_INCREMENTAL: '0'
 jobs:
   prepare:
+    # Forks release through wu-build.yml; without this a v* tag on a fork
+    # also publishes a release here with upstream's changelog.
+    if: github.repository == 'dstrml/wu'
     runs-on: ubuntu-24.04
     outputs:
       mac: ${{ steps.platforms.outputs.mac }}
