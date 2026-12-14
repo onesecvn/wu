@@ -33,10 +33,18 @@ jobs:
 
   bundle_mac:
     needs: prepare
-    runs-on: macos-15
+    # macos-15 often finds no machine within GitHub's 15 minute limit, while
+    # macos-26, the macos-latest image, picks jobs up within seconds.
+    runs-on: macos-26
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v7
+      - name: Free disk space
+        run: sudo rm -rf "${ANDROID_HOME:-/nonexistent}" /usr/local/share/dotnet ~/.dotnet
+      # gpui_apple compiles its Metal shaders at build time, and Xcode 26
+      # ships the Metal toolchain as a separate component.
+      - name: Install the Metal toolchain
+        run: xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
       - name: Install Rust toolchain
         run: rustup show
       - name: Install lld
