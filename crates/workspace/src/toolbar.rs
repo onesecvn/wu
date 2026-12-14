@@ -38,6 +38,12 @@ pub trait ToolbarItemView: Render + EventEmitter<ToolbarItemEvent> {
     }
 
     fn contribute_context(&self, _context: &mut KeyContext, _cx: &App) {}
+
+    /// Whether the item fits a toolbar row as tall as the tab bar. The toolbar
+    /// only shrinks to that height when every primary item does.
+    fn fits_tab_bar_height(&self, _cx: &App) -> bool {
+        false
+    }
 }
 
 trait ToolbarItemViewHandle: Send {
@@ -51,6 +57,7 @@ trait ToolbarItemViewHandle: Send {
     ) -> ToolbarItemLocation;
     fn focus_changed(&mut self, pane_focused: bool, window: &mut Window, cx: &mut App);
     fn contribute_context(&self, context: &mut KeyContext, cx: &App);
+    fn fits_tab_bar_height(&self, cx: &App) -> bool;
 }
 
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -116,14 +123,31 @@ impl Render for Toolbar {
 
         let has_left_items = self.left_items().count() > 0;
         let has_right_items = self.right_items().count() > 0;
+        let has_secondary_items = self.secondary_items().next().is_some();
+        let fits_tab_bar_height = (has_left_items || has_right_items)
+            && self
+                .left_items()
+                .chain(self.right_items())
+                .all(|item| item.fits_tab_bar_height(cx));
+        // With the bottom border, the toolbar is exactly as tall as the tab bar.
+        let tab_bar_row_height = ui::Tab::content_height(cx);
 
         v_flex()
             .group("toolbar")
             .relative()
-            .py(DynamicSpacing::Base06.rems(cx))
             .px(DynamicSpacing::Base08.rems(cx))
-            .when(has_left_items || has_right_items, |this| {
-                this.gap(DynamicSpacing::Base06.rems(cx))
+            .map(|this| {
+                if fits_tab_bar_height {
+                    this.when(has_secondary_items, |this| {
+                        this.gap(DynamicSpacing::Base06.rems(cx))
+                            .pb(DynamicSpacing::Base06.rems(cx))
+                    })
+                } else {
+                    this.py(DynamicSpacing::Base06.rems(cx))
+                        .when(has_left_items || has_right_items, |this| {
+                            this.gap(DynamicSpacing::Base06.rems(cx))
+                        })
+                }
             })
             .border_b_1()
             .border_color(cx.theme().colors().border_variant)
@@ -137,7 +161,13 @@ impl Render for Toolbar {
                         .when(has_left_items, |this| {
                             this.child(
                                 h_flex()
-                                    .min_h_8()
+                                    .map(|this| {
+                                        if fits_tab_bar_height {
+                                            this.h(tab_bar_row_height)
+                                        } else {
+                                            this.min_h_8()
+                                        }
+                                    })
                                     .flex_auto()
                                     .justify_start()
                                     .overflow_x_hidden()
@@ -147,7 +177,13 @@ impl Render for Toolbar {
                         .when(has_right_items, |this| {
                             this.child(
                                 h_flex()
-                                    .h_8()
+                                    .map(|this| {
+                                        if fits_tab_bar_height {
+                                            this.h(tab_bar_row_height)
+                                        } else {
+                                            this.h_8()
+                                        }
+                                    })
                                     .flex_row_reverse()
                                     .when(has_left_items, |this| this.flex_none())
                                     .justify_end()
@@ -283,5 +319,9 @@ impl<T: ToolbarItemView> ToolbarItemViewHandle for Entity<T> {
 
     fn contribute_context(&self, context: &mut KeyContext, cx: &App) {
         self.read(cx).contribute_context(context, cx)
+    }
+
+    fn fits_tab_bar_height(&self, cx: &App) -> bool {
+        self.read(cx).fits_tab_bar_height(cx)
     }
 }

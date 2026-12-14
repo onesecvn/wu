@@ -707,4 +707,8 @@ impl ToolbarItemView for QuickActionBar {
         }
         self.get_toolbar_item_location()
     }
+
+    fn fits_tab_bar_height(&self, _cx: &App) -> bool {
+        true
+    }
 }

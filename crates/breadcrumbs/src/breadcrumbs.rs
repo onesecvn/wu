@@ -50,7 +50,7 @@ impl Render for Breadcrumbs {
         let element = h_flex()
             .id("breadcrumb-container")
             .flex_grow_1()
-            .h_8()
+            .h_full()
             .overflow_x_scroll()
             .text_ui(cx);
 
@@ -123,5 +123,9 @@ impl ToolbarItemView for Breadcrumbs {
         _: &mut Context<Self>,
     ) {
         self.pane_focused = pane_focused;
+    }
+
+    fn fits_tab_bar_height(&self, _cx: &App) -> bool {
+        true
     }
 }

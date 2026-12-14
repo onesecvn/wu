@@ -6857,11 +6857,16 @@ pub fn render_breadcrumb_text(
 
     let highlighted_segments = segments.into_iter().enumerate().map(|(index, segment)| {
         let mut text_style = window.text_style();
-        if let Some(font) = &breadcrumb_font {
-            text_style.font_family = font.family.clone();
-            text_style.font_features = font.features.clone();
-            text_style.font_style = font.style;
-            text_style.font_weight = font.weight;
+        if multibuffer_header {
+            if let Some(font) = &breadcrumb_font {
+                text_style.font_family = font.family.clone();
+                text_style.font_features = font.features.clone();
+                text_style.font_style = font.style;
+                text_style.font_weight = font.weight;
+            }
+        } else {
+            // The toolbar is as tall as the tab bar, so its path reads like a tab label.
+            text_style.font_size = TextSize::Default.rems(cx).into();
         }
         text_style.color = Color::Muted.color(cx);
 
