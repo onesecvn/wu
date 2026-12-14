@@ -1,0 +1,66 @@
+name: wu-build-retry
+on:
+  workflow_run:
+    workflows: [wu-build]
+    types: [completed]
+permissions:
+  actions: write
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.id }}
+jobs:
+  retry:
+    # When GitHub has no macOS machine for a job within 15 minutes it cancels
+    # the job before any step runs, and the run ends as a failure.
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      MAX_ATTEMPTS: '8'
+    steps:
+      - name: Re-run jobs that never got a runner
+        run: |
+          set -euo pipefail
+          run_field() { gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq "$1"; }
+          count_jobs() {
+            gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$1/jobs?per_page=100" \
+              --jq "[.jobs[] | select($2)] | length"
+          }
+          never_started='.conclusion == "cancelled" and (.steps | length) == 0'
+          failed='.conclusion == "failure" or .conclusion == "timed_out"'
+          waiting_for_runner='.status != "completed" and (.runner_name // "") == ""'
+
+          while true; do
+            attempt=$(run_field .run_attempt)
+            if [ "$(run_field .status)" != completed ]; then
+              if [ "$(count_jobs "$attempt" "$waiting_for_runner")" -eq 0 ]; then
+                echo "Every job of attempt $attempt has a runner."
+                exit 0
+              fi
+              sleep 60
+              continue
+            fi
+
+            if [ "$(run_field .conclusion)" != failure ]; then
+              exit 0
+            fi
+            if [ "$(count_jobs "$attempt" "$failed")" -gt 0 ]; then
+              echo "Attempt $attempt has a failed job, so it is not re-run."
+              exit 0
+            fi
+            if [ "$(count_jobs "$attempt" "$never_started")" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
+              echo "::error::Jobs still got no runner after $attempt attempts."
+              exit 1
+            fi
+
+            echo "Attempt $attempt has jobs that never got a runner, re-running them."
+            gh api -X POST "repos/$GH_REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
+            until [ "$(run_field .run_attempt)" -gt "$attempt" ]; do
+              sleep 10
+            done
+          done
