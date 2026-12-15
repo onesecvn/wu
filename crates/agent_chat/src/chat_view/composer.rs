@@ -230,6 +230,12 @@ impl ChatView {
             .children(microphone)
             .child(self.render_send_button(cx));
         let textarea_min = if new_chat { NEW_CHAT_TEXTAREA_MIN } else { 0. };
+        // The composer's text grows from 14px to `agent_chat.font_size` once that is set, and its
+        // ten lines have to fit.
+        let textarea_max = TEXTAREA_MAX
+            * AgentChatSettings::get_global(cx)
+                .font_size
+                .map_or(1., |font_size| font_size / px(COMPOSER_TEXT_SIZE));
         let pill = div()
             .key_context(key_context)
             .relative()
@@ -255,7 +261,7 @@ impl ChatView {
                     .pt(px(16.))
                     .pb(px(10.))
                     .min_h(px(textarea_min))
-                    .max_h(px(TEXTAREA_MAX))
+                    .max_h(px(textarea_max))
                     .child(self.composer.clone()),
             )
             .child(
@@ -751,7 +757,7 @@ impl ChatView {
         let typed_editor = self
             .answer_editors
             .get(&question.id)
-            .map(|(editor, _)| editor.clone());
+            .map(|answer| answer.editor.clone());
         let answer_editor = typed_editor
             .clone()
             .filter(|_| question.options.is_empty());

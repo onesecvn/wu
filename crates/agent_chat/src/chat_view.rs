@@ -18,7 +18,7 @@ use crate::{
     AgentChatSettings, MoveChatToPanel, MoveChatToTab, RenameChat, Send, Stop, SubmitAnswer,
     chat_style::{
         Chip, accent, chat_px, flavour_seed, flavour_word, format_elapsed, gradient_spinner,
-        hairline, ink, mix, page, text_faint, ui, wash, working_animation,
+        hairline, ink, mix, page, reply_text_size, text_faint, ui, wash, working_animation,
     },
     model_picker::{ModelPicker, Selection, agent_icon},
     session::{AgentSession, AgentStore, Entry, PendingQuestion, Prompt, ToolEntry, ToolStatus},
@@ -33,13 +33,13 @@ use theme_settings::ThemeSettings;
 use collections::{HashMap, HashSet};
 use editor::{Editor, EditorEvent};
 use gpui::{
-    Anchor, Animation, AnimationExt as _, AnyElement, App, Bounds, ClipboardItem, ContentMask,
-    Context, Entity, EventEmitter, FillOptions, FillRule, FocusHandle, Focusable, FontWeight,
-    Hsla, IntoElement, ParentElement, KeyContext, PathBuilder, PathStyle, Pixels, Point, Render,
-    ScrollHandle, SharedString, StyleRefinement, Styled, ObjectFit, Subscription, Svg,
-    ease_out_quint, Task, TextAlign, TextRun, TextStyleRefinement, Transformation,
-    UnderlineStyle, WeakEntity, Window, canvas, div, img, percentage, point, px, radians, size,
-    svg,
+    AbsoluteLength, Anchor, Animation, AnimationExt as _, AnyElement, App, Bounds, ClipboardItem,
+    ContentMask, Context, DefiniteLength, Entity, EventEmitter, FillOptions, FillRule, FocusHandle,
+    Focusable, FontWeight, Hsla, IntoElement, ParentElement, KeyContext, PathBuilder, PathStyle,
+    Pixels, Point, Render, ScrollHandle, SharedString, StyleRefinement, Styled, ObjectFit,
+    Subscription, Svg, ease_out_quint, Task, TextAlign, TextRun, TextStyleRefinement,
+    Transformation, UnderlineStyle, WeakEntity, Window, canvas, div, img, percentage, point, px,
+    radians, size, svg,
 };
 use markdown::{
     CodeBlockRenderer, HeadingLevelStyles, Markdown, MarkdownElement, MarkdownFont, MarkdownOptions,
@@ -84,6 +84,8 @@ const ERROR_COLLAPSED_LINES: usize = 3;
 const ERROR_COLLAPSE_CHARS: usize = 150;
 const ERROR_LINE_HEIGHT: f32 = 18.;
 const USER_LINE_HEIGHT: f32 = 22.;
+const COMPOSER_TEXT_SIZE: f32 = 14.;
+const COMPOSER_LINE_HEIGHT: f32 = 22.75;
 const USER_TOGGLE_GAP: f32 = 8.;
 const ATTACHMENT_THUMB_WIDTH: f32 = 112.;
 const ATTACHMENT_THUMB_HEIGHT: f32 = 80.;
@@ -145,6 +147,12 @@ struct SubagentRef {
     title: SharedString,
 }
 
+struct AnswerEditor {
+    editor: Entity<Editor>,
+    beside_options: bool,
+    _subscription: Subscription,
+}
+
 pub struct ChatView {
     session: Entity<AgentSession>,
     subagent: Option<SubagentRef>,
@@ -186,7 +194,7 @@ pub struct ChatView {
     parse_watchers: HashMap<gpui::EntityId, Subscription>,
     selected_options: HashMap<String, Vec<String>>,
     question_pages: HashMap<String, usize>,
-    answer_editors: HashMap<String, (Entity<Editor>, Subscription)>,
+    answer_editors: HashMap<String, AnswerEditor>,
     question_focus: FocusHandle,
     command_menu: Option<completion::CompletionMenu>,
     mention_results: Vec<completion::MentionItem>,
@@ -268,12 +276,7 @@ impl ChatView {
             let mut editor = Editor::auto_height(1, 10, window, cx);
             editor.set_placeholder_text(&t!("Ask the agent. @ for files, / for commands"), window, cx);
             editor.set_bar_cursor_width(px(1.), cx);
-            editor.set_text_style_refinement(TextStyleRefinement {
-                font_family: AgentChatSettings::get_global(cx).font_family.clone(),
-                font_size: Some(ui(14.).into()),
-                line_height: Some(ui(22.75).into()),
-                ..Default::default()
-            });
+            editor.set_text_style_refinement(typed_text_style(false, cx));
             editor
         });
         let markdown = store.read(cx).languages().language_for_name("Markdown");
@@ -501,17 +504,16 @@ impl ChatView {
         if font_family == self.chat_font_family && font_size == self.chat_font_size {
             return;
         }
-        if font_family != self.chat_font_family {
-            for editor in std::iter::once(&self.composer)
-                .chain(self.answer_editors.values().map(|(editor, _)| editor))
-            {
-                editor.update(cx, |editor, cx| {
-                    let mut style = editor.text_style_refinement().cloned().unwrap_or_default();
-                    style.font_family = font_family.clone();
-                    editor.set_text_style_refinement(style);
-                    cx.notify();
-                });
-            }
+        for (editor, beside_options) in std::iter::once((&self.composer, false)).chain(
+            self.answer_editors
+                .values()
+                .map(|answer| (&answer.editor, answer.beside_options)),
+        ) {
+            let style = typed_text_style(beside_options, cx);
+            editor.update(cx, |editor, cx| {
+                editor.set_text_style_refinement(style);
+                cx.notify();
+            });
         }
         self.chat_font_family = font_family;
         self.chat_font_size = font_size;
@@ -549,7 +551,7 @@ impl ChatView {
             || self
                 .answer_editors
                 .values()
-                .any(|(editor, _)| editor.focus_handle(cx).is_focused(window));
+                .any(|answer| answer.editor.focus_handle(cx).is_focused(window));
         let has_question = !session.pending_questions().is_empty();
         let free_text: Vec<(String, bool, bool)> = session
             .pending_questions()
@@ -579,18 +581,13 @@ impl ChatView {
             }
             let editor = cx.new(|cx| {
                 let mut editor = Editor::auto_height(1, 6, window, cx);
-                let (placeholder, font_size, line_height) = if standalone {
-                    (t!("Type your answer…"), 14., 22.75)
+                let placeholder = if standalone {
+                    t!("Type your answer…")
                 } else {
-                    (t!("Something else"), 13.5, 20.)
+                    t!("Something else")
                 };
                 editor.set_placeholder_text(&placeholder, window, cx);
-                editor.set_text_style_refinement(TextStyleRefinement {
-                    font_family: AgentChatSettings::get_global(cx).font_family.clone(),
-                    font_size: Some(ui(font_size).into()),
-                    line_height: Some(ui(line_height).into()),
-                    ..Default::default()
-                });
+                editor.set_text_style_refinement(typed_text_style(!standalone, cx));
                 editor
             });
             let subscription = cx.subscribe(&editor, {
@@ -606,8 +603,14 @@ impl ChatView {
                     cx.notify();
                 }
             });
-            self.answer_editors
-                .insert(question_id, (editor, subscription));
+            self.answer_editors.insert(
+                question_id,
+                AnswerEditor {
+                    editor,
+                    beside_options: !standalone,
+                    _subscription: subscription,
+                },
+            );
         }
     }
 
@@ -618,9 +621,9 @@ impl ChatView {
             .cloned()
             .unwrap_or_default();
         if (labels.is_empty() || question.multi_select)
-            && let Some((editor, _)) = self.answer_editors.get(&question.id)
+            && let Some(answer) = self.answer_editors.get(&question.id)
         {
-            let text = editor.read(cx).text(cx).trim().to_string();
+            let text = answer.editor.read(cx).text(cx).trim().to_string();
             if !text.is_empty() {
                 labels.push(text);
             }
@@ -1055,7 +1058,6 @@ impl ChatView {
         let colors = cx.theme().colors();
         let accent = accent(cx);
         let chat_settings = AgentChatSettings::get_global(cx);
-        let font_scale = chat_settings.font_scale(cx);
         let mut style = MarkdownStyle::themed(MarkdownFont::Editor, window, cx);
         if let Some(font_family) = chat_settings.font_family.clone() {
             style.base_text_style.font_family = font_family;
@@ -1090,9 +1092,14 @@ impl ChatView {
         code_block.padding.right = Some(px(12.).into());
         code_block.padding.top = Some(px(10.).into());
         code_block.padding.bottom = Some(px(10.).into());
+        let (code_size, code_line_height): (AbsoluteLength, DefiniteLength) =
+            match reply_text_size(12.5, 18., cx) {
+                Some((size, line_height)) => (size.into(), line_height.into()),
+                None => (px(12.5).into(), px(18.).into()),
+            };
         code_block.text = TextStyleRefinement {
-            font_size: Some(px(12.5 * font_scale).into()),
-            line_height: Some(px(18. * font_scale).into()),
+            font_size: Some(code_size),
+            line_height: Some(code_line_height),
             ..code_text_style(cx)
         };
         style.code_block = code_block;
@@ -1626,7 +1633,7 @@ impl ChatView {
         let content = match row.kind {
             RowKind::User(index) => {
                 let user_text = self.user_text_to_draw(index, cx);
-                let user_style = Self::user_style(self.message_style_for_frame(window, cx));
+                let user_style = Self::user_style(self.message_style_for_frame(window, cx), cx);
                 self.render_user_message(index, user_text, user_style, cx)
             }
             RowKind::Worked => self.render_worked_header(row.turn, &turn, cx),
@@ -1911,10 +1918,12 @@ impl ChatView {
         Some(markdown)
     }
 
-    fn user_style(mut style: MarkdownStyle) -> MarkdownStyle {
-        style.base_text_style.line_height = ui(USER_LINE_HEIGHT).into();
-        style.container_style.text.font_size = Some(ui(14.).into());
-        style.container_style.text.line_height = Some(ui(USER_LINE_HEIGHT).into());
+    fn user_style(mut style: MarkdownStyle, cx: &App) -> MarkdownStyle {
+        let (font_size, line_height) = reply_text_size(14., USER_LINE_HEIGHT, cx)
+            .unwrap_or((ui(14.), ui(USER_LINE_HEIGHT)));
+        style.base_text_style.line_height = line_height.into();
+        style.container_style.text.font_size = Some(font_size.into());
+        style.container_style.text.line_height = Some(line_height.into());
         style.container_style.margin.bottom = None;
         style.paragraph_spacing = px(0.);
         style
@@ -3155,6 +3164,23 @@ fn with_chat_font(content: AnyElement, cx: &App) -> AnyElement {
             .child(content)
             .into_any_element(),
         None => content,
+    }
+}
+
+/// The composer, and answers typed in its place, match reply text once `agent_chat.font_size` is
+/// set. An answer typed beside a question's options keeps their smaller size.
+fn typed_text_style(beside_options: bool, cx: &App) -> TextStyleRefinement {
+    let (font_size, line_height) = if beside_options {
+        (ui(13.5), ui(20.))
+    } else {
+        reply_text_size(COMPOSER_TEXT_SIZE, COMPOSER_LINE_HEIGHT, cx)
+            .unwrap_or((ui(COMPOSER_TEXT_SIZE), ui(COMPOSER_LINE_HEIGHT)))
+    };
+    TextStyleRefinement {
+        font_family: AgentChatSettings::get_global(cx).font_family.clone(),
+        font_size: Some(font_size.into()),
+        line_height: Some(line_height.into()),
+        ..Default::default()
     }
 }
 
@@ -4532,7 +4558,7 @@ mod tests {
         AcceptCommand, AgentKind, DismissCommands, SelectNextCommand, SelectPreviousCommand,
         session::tests::{new_store, run_until},
     };
-    use gpui::{KeyBinding, TestAppContext, UpdateGlobal as _, VisualTestContext};
+    use gpui::{KeyBinding, TestAppContext, UpdateGlobal as _, VisualTestContext, rems};
     use project::FakeFs;
 
     fn bind_composer_keys(cx: &mut TestAppContext) {
@@ -5705,6 +5731,83 @@ mod tests {
             "tool rows should grow with the chat font size: {height:?} vs {default_height:?}"
         );
         assert_eq!(tool_row_height(None, cx), default_height);
+    }
+
+    #[gpui::test]
+    async fn chat_font_size_sizes_typed_and_code_text_like_replies(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            workspace::AppState::test(cx);
+            editor::init(cx);
+        });
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let store = new_store(directory.path(), cx);
+        store.update(cx, |store, _| store.skip_plan_usage());
+        let project = project::Project::test(FakeFs::new(cx.executor()), [], cx).await;
+        let session = store.update(cx, |store, cx| {
+            store.create_session(AgentKind::Claude, directory.path().to_path_buf(), cx)
+        });
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            ChatView::new(
+                session.clone(),
+                store.clone(),
+                project,
+                WeakEntity::new_invalid(),
+                window,
+                cx,
+            )
+        });
+        let set_font_size = |font_size: Option<f32>, cx: &mut VisualTestContext| {
+            cx.update(|_, cx| {
+                SettingsStore::update_global(cx, |store, cx| {
+                    store.update_user_settings(cx, |content| {
+                        content.agent_chat.get_or_insert_default().font_size =
+                            font_size.map(Into::into);
+                    })
+                })
+            });
+            cx.run_until_parked();
+            cx.update(|window, cx| {
+                let _ = window.draw(cx);
+            });
+        };
+        let composer_height = |cx: &mut VisualTestContext| {
+            view.read_with(cx, |view, cx| {
+                view.composer
+                    .read(cx)
+                    .last_bounds()
+                    .map(|bounds| bounds.size.height)
+            })
+        };
+        let text_sizes = |cx: &mut VisualTestContext| {
+            cx.update(|window, cx| {
+                let style = ChatView::message_style(window, cx);
+                let user_style = ChatView::user_style(style.clone(), cx);
+                (
+                    style.code_block.text.font_size,
+                    user_style.container_style.text.font_size,
+                )
+            })
+        };
+
+        set_font_size(Some(20.), cx);
+        // The composer shows one line, so its height is one line at the reply size of 20px.
+        assert_eq!(composer_height(cx), Some(px(20. * 22.75 / 14.).round()));
+        // Reply text inherits 1rem, which is the chat font size inside the chat.
+        assert_eq!(
+            text_sizes(cx),
+            (Some(rems(1.).into()), Some(rems(1.).into()))
+        );
+
+        set_font_size(None, cx);
+        let rem_size = cx.update(|window, _| window.rem_size());
+        assert_eq!(
+            composer_height(cx),
+            Some(ui(22.75).to_pixels(rem_size).round())
+        );
+        assert_eq!(
+            text_sizes(cx),
+            (Some(px(12.5).into()), Some(ui(14.).into()))
+        );
     }
 
     #[gpui::test]

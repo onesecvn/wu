@@ -29,6 +29,21 @@ pub(crate) fn chat_px(pixels_at_default: f32, cx: &App) -> Pixels {
     px(pixels_at_default * AgentChatSettings::get_global(cx).font_scale(cx))
 }
 
+/// Font size and line height that match reply text once `agent_chat.font_size` is set, for
+/// text that is smaller than replies by default (the composer, the user's messages, code
+/// blocks). Reply text inherits 1rem, which is that size inside the chat, and the line height
+/// keeps its ratio to the font size.
+pub(crate) fn reply_text_size(
+    pixels_at_default: f32,
+    line_height_at_default: f32,
+    cx: &App,
+) -> Option<(Rems, Rems)> {
+    AgentChatSettings::get_global(cx)
+        .font_size
+        .is_some()
+        .then(|| (rems(1.), rems(line_height_at_default / pixels_at_default)))
+}
+
 const INK_HAIRLINE_SCALE: f32 = 1.35;
 
 fn is_dark(cx: &App) -> bool {
