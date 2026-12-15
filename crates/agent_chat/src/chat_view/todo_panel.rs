@@ -3,7 +3,7 @@ use super::{
     composer::{TRAY_COMPOSER_OVERLAP, TRAY_SIDE_INSET, tray_surface},
 };
 use crate::{
-    chat_style::{accent, gradient_spinner, icon, text_faint},
+    chat_style::{accent, chat_px, gradient_spinner, icon, text_faint},
     session::Entry,
 };
 use agent_harness::{TodoItem, TodoStatus, ToolCall};
@@ -222,7 +222,7 @@ impl ChatView {
             .id("agent-todo-toggle")
             .flex_1()
             .min_w_0()
-            .h(px(HEADER_HEIGHT))
+            .h(chat_px(HEADER_HEIGHT, cx))
             .px(px(ROW_PAD_X))
             .gap(px(8.))
             .rounded(px(ROW_RADIUS))
@@ -238,7 +238,7 @@ impl ChatView {
                     .flex_none()
                     .items_baseline()
                     .gap(px(6.))
-                    .text_size(px(TEXT_SIZE))
+                    .text_size(chat_px(TEXT_SIZE, cx))
                     .child(
                         div()
                             .font_weight(FontWeight::MEDIUM)
@@ -257,7 +257,7 @@ impl ChatView {
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .text_size(px(TEXT_SIZE))
+                        .text_size(chat_px(TEXT_SIZE, cx))
                         .text_color(color)
                         .child(text),
                 ),
@@ -324,7 +324,7 @@ impl ChatView {
                                 .child(
                                     div()
                                         .w(px(GLYPH_SLOT))
-                                        .h(px(TEXT_LINE))
+                                        .h(chat_px(TEXT_LINE, cx))
                                         .flex_none()
                                         .flex()
                                         .items_center()
@@ -335,8 +335,8 @@ impl ChatView {
                                     div()
                                         .flex_1()
                                         .min_w_0()
-                                        .text_size(px(TEXT_SIZE))
-                                        .line_height(px(TEXT_LINE))
+                                        .text_size(chat_px(TEXT_SIZE, cx))
+                                        .line_height(chat_px(TEXT_LINE, cx))
                                         .font_weight(weight)
                                         .text_color(color)
                                         .child(item.text.clone()),
@@ -373,7 +373,7 @@ impl ChatView {
                                         .justify_center()
                                         .child(icon(glyph, px(12.), faint)),
                                 )
-                                .child(div().text_size(px(11.5)).text_color(faint).child(label))
+                                .child(div().text_size(chat_px(11.5, cx)).text_color(faint).child(label))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     match side {
                                         Fold::Earlier => this.todo_panel.show_earlier = !open,

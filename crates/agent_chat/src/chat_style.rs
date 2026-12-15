@@ -4,9 +4,12 @@ use gpui::{
     rgb, svg,
 };
 use i18n::{n, t};
+use settings::Settings as _;
 use std::time::Duration;
 use theme::ActiveTheme as _;
 use ui::{Clickable, IconName, IconSize, Toggleable, Tooltip, prelude::*};
+
+use crate::agent_chat_settings::AgentChatSettings;
 
 const WORKING_ANIMATION_FPS: f32 = 12.;
 
@@ -18,6 +21,12 @@ pub(crate) fn working_animation(period: Duration) -> Animation {
 
 pub(crate) fn ui(pixels_at_default: f32) -> Rems {
     rems(pixels_at_default / 16.0)
+}
+
+/// A fixed pixel size that still follows `agent_chat.font_size`, for chat text that doesn't
+/// scale with the rem size.
+pub(crate) fn chat_px(pixels_at_default: f32, cx: &App) -> Pixels {
+    px(pixels_at_default * AgentChatSettings::get_global(cx).font_scale(cx))
 }
 
 const INK_HAIRLINE_SCALE: f32 = 1.35;

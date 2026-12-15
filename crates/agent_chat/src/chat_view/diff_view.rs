@@ -1,5 +1,5 @@
 use super::{ChatView, code_font};
-use crate::chat_style::text_faint;
+use crate::chat_style::{chat_px, text_faint};
 use agent_harness::ToolDiff;
 use gpui::{
     AnyElement, App, Context, HighlightStyle, Hsla, IntoElement, ParentElement, SharedString,
@@ -242,13 +242,13 @@ impl ChatView {
             .into_iter()
             .map(|notice| {
                 div()
-                    .h(px(NOTICE_HEIGHT))
+                    .h(chat_px(NOTICE_HEIGHT, cx))
                     .w_full()
                     .flex_none()
                     .flex()
                     .items_center()
                     .px(px(16.))
-                    .text_size(px(11.))
+                    .text_size(chat_px(11., cx))
                     .text_color(faint)
                     .child(notice)
                     .into_any_element()
@@ -257,7 +257,7 @@ impl ChatView {
         for hunk in hunks(&view.lines) {
             rows.push(
                 div()
-                    .h(px(HUNK_HEADER_HEIGHT))
+                    .h(chat_px(HUNK_HEADER_HEIGHT, cx))
                     .w_full()
                     .flex_none()
                     .flex()
@@ -265,7 +265,7 @@ impl ChatView {
                     .px(px(16.))
                     .bg(hunk_background)
                     .font(code_font.clone())
-                    .text_size(px(11.))
+                    .text_size(chat_px(11., cx))
                     .text_color(faint)
                     .child(hunk_header(hunk))
                     .into_any_element(),
@@ -291,11 +291,11 @@ impl ChatView {
                 };
                 let gutter = |number: Option<u32>, color: Hsla| {
                     div()
-                        .w(px(gutter_width))
+                        .w(chat_px(gutter_width, cx))
                         .flex_none()
                         .font(code_font.clone())
-                        .text_size(px(11.))
-                        .line_height(px(DIFF_LINE_HEIGHT))
+                        .text_size(chat_px(11., cx))
+                        .line_height(chat_px(DIFF_LINE_HEIGHT, cx))
                         .text_color(color)
                         .flex()
                         .justify_end()
@@ -312,7 +312,7 @@ impl ChatView {
                     .collect();
                 rows.push(
                     div()
-                        .h(px(DIFF_LINE_HEIGHT))
+                        .h(chat_px(DIFF_LINE_HEIGHT, cx))
                         .w_full()
                         .flex_none()
                         .flex()
@@ -349,8 +349,8 @@ impl ChatView {
                                 .flex()
                                 .justify_center()
                                 .font(code_font.clone())
-                                .text_size(px(DIFF_TEXT_SIZE))
-                                .line_height(px(DIFF_LINE_HEIGHT))
+                                .text_size(chat_px(DIFF_TEXT_SIZE, cx))
+                                .line_height(chat_px(DIFF_LINE_HEIGHT, cx))
                                 .text_color(marker_color)
                                 .child(marker),
                         )
@@ -358,14 +358,14 @@ impl ChatView {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .min_h(px(DIFF_LINE_HEIGHT))
+                                .min_h(chat_px(DIFF_LINE_HEIGHT, cx))
                                 .overflow_hidden()
                                 .child(
                                     div()
                                         .pl(px(CODE_PADDING_LEFT))
                                         .font(code_font.clone())
-                                        .text_size(px(DIFF_TEXT_SIZE))
-                                        .line_height(px(DIFF_LINE_HEIGHT))
+                                        .text_size(chat_px(DIFF_TEXT_SIZE, cx))
+                                        .line_height(chat_px(DIFF_LINE_HEIGHT, cx))
                                         .whitespace_nowrap()
                                         .text_color(colors.text.opacity(0.92))
                                         .child(

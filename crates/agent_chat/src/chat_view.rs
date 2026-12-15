@@ -17,8 +17,8 @@ mod todo_panel;
 use crate::{
     AgentChatSettings, MoveChatToPanel, MoveChatToTab, RenameChat, Send, Stop, SubmitAnswer,
     chat_style::{
-        Chip, accent, flavour_seed, flavour_word, format_elapsed, gradient_spinner, hairline, ink,
-        mix, page, text_faint, ui, wash, working_animation,
+        Chip, accent, chat_px, flavour_seed, flavour_word, format_elapsed, gradient_spinner,
+        hairline, ink, mix, page, text_faint, ui, wash, working_animation,
     },
     model_picker::{ModelPicker, Selection, agent_icon},
     session::{AgentSession, AgentStore, Entry, PendingQuestion, Prompt, ToolEntry, ToolStatus},
@@ -1126,17 +1126,17 @@ impl ChatView {
 
     fn thought_style(window: &Window, cx: &App) -> MarkdownStyle {
         let faint = text_faint(cx);
-        let line_height = px(OUTPUT_LINE_HEIGHT * AgentChatSettings::get_global(cx).font_scale(cx));
+        let line_height = chat_px(OUTPUT_LINE_HEIGHT, cx);
         let mut style = Self::message_style(window, cx);
         style.base_text_style.font_size = ui(THOUGHT_BODY_SIZE).into();
         style.base_text_style.line_height = line_height.into();
         // Markdown body text inherits its size from the container, not from base_text_style.
         style.container_style.text.font_size = Some(ui(THOUGHT_BODY_SIZE).into());
         style.base_text_style.color = faint;
-        style.paragraph_spacing = px(OUTPUT_LINE_HEIGHT);
-        style.list_spacing = px(OUTPUT_LINE_HEIGHT);
-        style.container_style.margin.bottom = Some(px(-OUTPUT_LINE_HEIGHT).into());
-        style.heading.margin.bottom = Some(px(OUTPUT_LINE_HEIGHT).into());
+        style.paragraph_spacing = line_height;
+        style.list_spacing = line_height;
+        style.container_style.margin.bottom = Some((-line_height).into());
+        style.heading.margin.bottom = Some(line_height.into());
         style.inline_code = TextStyleRefinement {
             color: Some(faint),
             ..code_text_style(cx)
@@ -1151,7 +1151,7 @@ impl ChatView {
             ..Default::default()
         };
         let mut code_block = StyleRefinement::default();
-        code_block.margin.bottom = Some(px(OUTPUT_LINE_HEIGHT).into());
+        code_block.margin.bottom = Some(line_height.into());
         code_block.text = TextStyleRefinement {
             font_size: Some(ui(THOUGHT_CODE_SIZE).into()),
             line_height: Some(line_height.into()),
@@ -1202,7 +1202,7 @@ impl ChatView {
                 .gap(px(4.))
                 .rounded(px(5.))
                 .cursor_pointer()
-                .text_size(px(10.5))
+                .text_size(chat_px(10.5, cx))
                 .text_color(muted)
                 .bg(cx.theme().colors().editor_background)
                 .border_1()
@@ -1305,7 +1305,7 @@ impl ChatView {
                     .overflow_hidden()
                     .child(
                         h_flex()
-                            .h(px(CODE_HEADER_HEIGHT))
+                            .h(chat_px(CODE_HEADER_HEIGHT, cx))
                             .flex_none()
                             .pl(px(12.))
                             .pr(px(5.))
@@ -1316,7 +1316,7 @@ impl ChatView {
                             .child(
                                 div()
                                     .min_w_0()
-                                    .text_size(px(11.))
+                                    .text_size(chat_px(11., cx))
                                     .text_color(muted)
                                     .child(language),
                             )
@@ -1393,7 +1393,7 @@ impl ChatView {
                                             .gap(px(4.))
                                             .rounded(px(5.))
                                             .cursor_pointer()
-                                            .text_size(px(10.5))
+                                            .text_size(chat_px(10.5, cx))
                                             .text_color(muted)
                                             .hover(|style| style.bg(ink(0.08, cx)))
                                             .tooltip(Tooltip::text(t!("Copy code")))
@@ -2122,16 +2122,16 @@ impl ChatView {
             .relative()
             .gap(px(GROUP_HEADER_GAP))
             .pr(px(4.))
-            .h(px(TOOL_GROUP_HEADER_HEIGHT))
+            .h(chat_px(TOOL_GROUP_HEADER_HEIGHT, cx))
             .cursor_pointer()
-            .text_size(px(TOOL_TEXT_SIZE))
-            .line_height(px(TOOL_LINE_HEIGHT))
+            .text_size(chat_px(TOOL_TEXT_SIZE, cx))
+            .line_height(chat_px(TOOL_LINE_HEIGHT, cx))
             .text_color(muted)
             .hover(|style| style.text_color(text))
             .child(
                 div()
                     .w(px(GROUP_CHEVRON_WIDTH))
-                    .h(px(TOOL_LINE_HEIGHT))
+                    .h(chat_px(TOOL_LINE_HEIGHT, cx))
                     .flex_none()
                     .relative()
                     .child(
@@ -2146,7 +2146,7 @@ impl ChatView {
             .child(
                 div()
                     .min_w_0()
-                    .h(px(TOOL_LINE_HEIGHT))
+                    .h(chat_px(TOOL_LINE_HEIGHT, cx))
                     .flex()
                     .items_center()
                     .overflow_hidden()
@@ -2436,10 +2436,11 @@ impl ChatView {
             .map(|message| message.as_ref())
             .collect::<Vec<_>>()
             .join("\n");
+        let error_line_height = chat_px(ERROR_LINE_HEIGHT, cx);
         let line_box = || {
             div()
                 .flex_none()
-                .h(px(ERROR_LINE_HEIGHT))
+                .h(error_line_height)
                 .flex()
                 .items_center()
         };
@@ -2452,8 +2453,8 @@ impl ChatView {
             .pl(px(8.))
             .border_l_2()
             .border_color(danger.opacity(0.45))
-            .text_size(px(12.))
-            .line_height(px(ERROR_LINE_HEIGHT))
+            .text_size(chat_px(12., cx))
+            .line_height(error_line_height)
             .child(
                 line_box().child(icon(IconName::AgentDangerTriangle, 12.).text_color(danger_muted)),
             )
@@ -2509,7 +2510,7 @@ impl ChatView {
             .child(
                 line_box()
                     .id(ElementId::Name(copy_key.clone()))
-                    .w(px(ERROR_LINE_HEIGHT))
+                    .w(error_line_height)
                     .justify_center()
                     .rounded(px(5.))
                     .cursor_pointer()
@@ -2712,17 +2713,17 @@ impl ChatView {
         let hover_text = !failed;
         let header_row = h_flex()
             .group(hover_group.clone())
-            .h(px(CHIP_CARD_HEIGHT))
+            .h(chat_px(CHIP_CARD_HEIGHT, cx))
             .w_full()
             .min_w_0()
             .gap(px(8.))
-            .text_size(px(TOOL_TEXT_SIZE))
-            .line_height(px(TOOL_LINE_HEIGHT))
+            .text_size(chat_px(TOOL_TEXT_SIZE, cx))
+            .line_height(chat_px(TOOL_LINE_HEIGHT, cx))
             .child(
                 div()
                     .id(ElementId::Name(format!("{key}-label").into()))
                     .flex_none()
-                    .h(px(TOOL_LINE_HEIGHT))
+                    .h(chat_px(TOOL_LINE_HEIGHT, cx))
                     .flex()
                     .items_center()
                     .text_color(tint)
@@ -2735,7 +2736,7 @@ impl ChatView {
                 div()
                     .id(ElementId::Name(format!("{key}-detail").into()))
                     .min_w_0()
-                    .h(px(TOOL_LINE_HEIGHT))
+                    .h(chat_px(TOOL_LINE_HEIGHT, cx))
                     .flex()
                     .items_center()
                     .when(detail.is_empty(), |this| this.hidden())
@@ -2753,7 +2754,7 @@ impl ChatView {
                         .flex_none()
                         .gap(px(4.))
                         .font(code_font(cx))
-                        .text_size(px(11.))
+                        .text_size(chat_px(11., cx))
                         .when(additions > 0, |this| {
                             this.child(
                                 div()
@@ -2796,14 +2797,14 @@ impl ChatView {
             );
         let card = v_flex()
             .ml(px(TREE_TEXT_GAP))
-            .my(px((TREE_ROW_HEIGHT - CHIP_CARD_HEIGHT) / 2.))
+            .my(chat_px((TREE_ROW_HEIGHT - CHIP_CARD_HEIGHT) / 2., cx))
             .min_w_0()
             .flex_1()
             .overflow_hidden()
             .child(
                 div()
                     .id(ElementId::Name(key.clone().into()))
-                    .h(px(CHIP_CARD_HEIGHT))
+                    .h(chat_px(CHIP_CARD_HEIGHT, cx))
                     .flex_none()
                     .flex()
                     .items_center()
@@ -2833,6 +2834,7 @@ impl ChatView {
                 tint,
                 continues,
                 hairline(0.12, cx),
+                cx,
             ))
             .child(card)
             .into_any_element()
@@ -2856,7 +2858,7 @@ impl ChatView {
         let id = tool.id.clone();
         let call = tool.call.clone();
         div()
-            .h(px(CHIP_HEIGHT))
+            .h(chat_px(CHIP_HEIGHT, cx))
             .w_full()
             .flex_none()
             .flex()
@@ -2865,7 +2867,7 @@ impl ChatView {
             .child(
                 div()
                     .id(SharedString::from(format!("subagent-{}", tool.id)))
-                    .h(px(CHIP_CARD_HEIGHT))
+                    .h(chat_px(CHIP_CARD_HEIGHT, cx))
                     .min_w_0()
                     .flex_1()
                     .flex()
@@ -2883,13 +2885,13 @@ impl ChatView {
                     }))
                     .child(
                         h_flex()
-                            .h(px(CHIP_HEADER_HEIGHT))
+                            .h(chat_px(CHIP_HEADER_HEIGHT, cx))
                             .w_full()
                             .min_w_0()
                             .gap(px(8.))
                             .px(px(8.))
-                            .text_size(px(TOOL_TEXT_SIZE))
-                            .line_height(px(TOOL_LINE_HEIGHT))
+                            .text_size(chat_px(TOOL_TEXT_SIZE, cx))
+                            .line_height(chat_px(TOOL_LINE_HEIGHT, cx))
                             .child(
                                 div()
                                     .size(px(18.))
@@ -2907,7 +2909,7 @@ impl ChatView {
                             .child(
                                 div()
                                     .flex_none()
-                                    .h(px(TOOL_LINE_HEIGHT))
+                                    .h(chat_px(TOOL_LINE_HEIGHT, cx))
                                     .flex()
                                     .items_center()
                                     .font_weight(FontWeight::MEDIUM)
@@ -2918,7 +2920,7 @@ impl ChatView {
                                 div()
                                     .flex_1()
                                     .min_w_0()
-                                    .h(px(TOOL_LINE_HEIGHT))
+                                    .h(chat_px(TOOL_LINE_HEIGHT, cx))
                                     .flex()
                                     .items_center()
                                     .truncate()
@@ -2933,10 +2935,10 @@ impl ChatView {
                                 this.child(
                                     div()
                                         .flex_none()
-                                        .h(px(18.))
+                                        .h(chat_px(18., cx))
                                         .flex()
                                         .items_center()
-                                        .text_size(px(11.))
+                                        .text_size(chat_px(11., cx))
                                         .text_color(text_faint(cx))
                                         .child(model),
                                 )
@@ -3011,6 +3013,7 @@ impl ChatView {
                         invocation_hidden,
                         faint,
                         code_font(cx),
+                        cx,
                     ))
                     .when(invocation_hidden > 0, |this| {
                         this.child(
@@ -3038,6 +3041,7 @@ impl ChatView {
                         output_hidden,
                         faint,
                         code_font(cx),
+                        cx,
                     ))
                     .when(output_hidden > 0, |this| {
                         this.child(
@@ -3069,11 +3073,11 @@ impl ChatView {
         let muted = cx.theme().colors().text_muted;
         div()
             .id(SharedString::from(id))
-            .h(px(BLOB_AFFORDANCE_HEIGHT))
+            .h(chat_px(BLOB_AFFORDANCE_HEIGHT, cx))
             .flex_none()
             .flex()
             .items_center()
-            .text_size(px(TOOL_TEXT_SIZE))
+            .text_size(chat_px(TOOL_TEXT_SIZE, cx))
             .text_color(text_faint(cx))
             .cursor_pointer()
             .hover(|style| style.text_color(muted))
@@ -3341,7 +3345,8 @@ fn shimmer_amount(x: f32, phase: f32) -> f32 {
 
 fn shimmer_overlay(text: SharedString, phase: f32, base: Hsla, peak: Hsla) -> impl IntoElement {
     canvas(
-        move |bounds, window, _| {
+        move |bounds, window, cx| {
+            let text_size = chat_px(TOOL_TEXT_SIZE, cx);
             let font = window.text_style().font();
             let run = |color: Hsla| TextRun {
                 len: text.len(),
@@ -3353,7 +3358,7 @@ fn shimmer_overlay(text: SharedString, phase: f32, base: Hsla, peak: Hsla) -> im
             };
             let text_system = window.text_system();
             let probe =
-                text_system.shape_line(text.clone(), px(TOOL_TEXT_SIZE), &[run(peak)], None);
+                text_system.shape_line(text.clone(), text_size, &[run(peak)], None);
             let text_width = f32::from(probe.width()).min(f32::from(bounds.size.width));
             let strip_count = (text_width / TOOL_SHIMMER_STRIP_WIDTH).ceil() as usize;
             let mut strips = Vec::with_capacity(strip_count);
@@ -3367,7 +3372,7 @@ fn shimmer_overlay(text: SharedString, phase: f32, base: Hsla, peak: Hsla) -> im
                 }
                 let line = text_system.shape_line(
                     text.clone(),
-                    px(TOOL_TEXT_SIZE),
+                    text_size,
                     &[run(mix(base, peak, amount))],
                     None,
                 );
@@ -3376,6 +3381,7 @@ fn shimmer_overlay(text: SharedString, phase: f32, base: Hsla, peak: Hsla) -> im
             strips
         },
         move |bounds, strips, window, cx| {
+            let line_height = chat_px(TOOL_LINE_HEIGHT, cx);
             for (left, right, line) in strips {
                 let mask = ContentMask {
                     bounds: Bounds {
@@ -3386,7 +3392,7 @@ fn shimmer_overlay(text: SharedString, phase: f32, base: Hsla, peak: Hsla) -> im
                 window.with_content_mask(Some(mask), |window| {
                     line.paint(
                         bounds.origin,
-                        px(TOOL_LINE_HEIGHT),
+                        line_height,
                         TextAlign::Left,
                         None,
                         window,
@@ -3462,7 +3468,9 @@ fn activity_rail(
     tint: Hsla,
     continues: bool,
     color: Hsla,
+    cx: &App,
 ) -> impl IntoElement {
+    let row_center = chat_px(TREE_ROW_HEIGHT, cx) / 2.;
     div()
         .relative()
         .w(px(TREE_GUTTER))
@@ -3472,7 +3480,7 @@ fn activity_rail(
                 |_, _, _| (),
                 move |bounds, _, window, _| {
                     let x = bounds.origin.x + px(TREE_TRUNK_X);
-                    let bend_y = bounds.origin.y + px(TREE_ROW_HEIGHT / 2. - TREE_BEND_RADIUS);
+                    let bend_y = bounds.origin.y + row_center - px(TREE_BEND_RADIUS);
                     let bottom = if continues { bounds.bottom() } else { bend_y };
                     let mut tree = PathBuilder::fill().with_style(PathStyle::Fill(
                         FillOptions::default().with_fill_rule(FillRule::NonZero),
@@ -3495,7 +3503,7 @@ fn activity_rail(
             icon(icon_name, TREE_ICON_SIZE)
                 .absolute()
                 .left(px(TREE_ICON_LEFT))
-                .top(px(TREE_ROW_HEIGHT / 2. - TREE_ICON_SIZE / 2.))
+                .top(row_center - px(TREE_ICON_SIZE / 2.))
                 .text_color(tint),
         )
 }
@@ -3509,6 +3517,7 @@ fn detail_lines(
     hidden: usize,
     color: Hsla,
     font: Font,
+    cx: &App,
 ) -> impl IntoElement {
     v_flex()
         .w_full()
@@ -3516,10 +3525,10 @@ fn detail_lines(
         .overflow_hidden()
         .py(px(6.))
         .font(font)
-        .text_size(px(TOOL_TEXT_SIZE))
+        .text_size(chat_px(TOOL_TEXT_SIZE, cx))
         .children(lines.into_iter().map(move |line| {
             div()
-                .h(px(OUTPUT_LINE_HEIGHT))
+                .h(chat_px(OUTPUT_LINE_HEIGHT, cx))
                 .w_full()
                 .min_w_0()
                 .flex()
@@ -3530,10 +3539,10 @@ fn detail_lines(
         .when(hidden > 0, |this| {
             this.child(
                 div()
-                    .h(px(OUTPUT_LINE_HEIGHT))
+                    .h(chat_px(OUTPUT_LINE_HEIGHT, cx))
                     .flex()
                     .items_center()
-                    .text_size(px(TOOL_TEXT_SIZE))
+                    .text_size(chat_px(TOOL_TEXT_SIZE, cx))
                     .text_color(color)
                     .child(t!("… {count} more lines", count = hidden)),
             )
@@ -5609,28 +5618,93 @@ mod tests {
                     .list
                     .bounds_for_item(0)
                     .map(|bounds| bounds.size.height);
-                (composer_font, reply_height)
+                let composer_height = view
+                    .composer
+                    .read(cx)
+                    .last_bounds()
+                    .map(|bounds| bounds.size.height);
+                (composer_font, reply_height, composer_height)
             })
         };
 
-        let (composer_font, default_height) = measure(cx);
+        let (composer_font, default_height, default_composer_height) = measure(cx);
         assert_eq!(composer_font, None);
         assert!(default_height.is_some());
+        assert!(default_composer_height.is_some());
 
         set_chat_font("Georgia", Some(30.), cx);
-        let (composer_font, height) = measure(cx);
+        let (composer_font, height, composer_height) = measure(cx);
         assert_eq!(composer_font, Some("Georgia".into()));
         assert!(
             height > default_height,
             "{height:?} should exceed {default_height:?}"
         );
+        assert!(
+            composer_height > default_composer_height,
+            "the composer should grow with the chat font size: {composer_height:?} vs \
+             {default_composer_height:?}"
+        );
 
         set_chat_font(" ", None, cx);
         assert_eq!(
             measure(cx),
-            (None, default_height),
+            (None, default_height, default_composer_height),
             "a blank font family means the UI font"
         );
+    }
+
+    #[gpui::test]
+    async fn chat_font_size_scales_tool_rows(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            workspace::AppState::test(cx);
+            editor::init(cx);
+        });
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let store = new_store(directory.path(), cx);
+        store.update(cx, |store, _| store.skip_plan_usage());
+        let project = project::Project::test(FakeFs::new(cx.executor()), [], cx).await;
+        let session = store.update(cx, |store, cx| {
+            store.create_session(AgentKind::Claude, directory.path().to_path_buf(), cx)
+        });
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            ChatView::new(
+                session.clone(),
+                store.clone(),
+                project,
+                WeakEntity::new_invalid(),
+                window,
+                cx,
+            )
+        });
+        crate::session::tests::feed_events(&session, vec![tool_call("tool-1", "Search")], cx);
+        let tool_row_height = |font_size: Option<f32>, cx: &mut VisualTestContext| {
+            cx.update(|_, cx| {
+                SettingsStore::update_global(cx, |store, cx| {
+                    store.update_user_settings(cx, |content| {
+                        content.agent_chat.get_or_insert_default().font_size =
+                            font_size.map(Into::into);
+                    })
+                })
+            });
+            cx.run_until_parked();
+            cx.update(|window, cx| {
+                let _ = window.draw(cx);
+            });
+            view.read_with(cx, |view, _| {
+                view.list
+                    .bounds_for_item(0)
+                    .map(|bounds| bounds.size.height)
+            })
+        };
+
+        let default_height = tool_row_height(None, cx);
+        assert!(default_height.is_some());
+        let height = tool_row_height(Some(30.), cx);
+        assert!(
+            height > default_height,
+            "tool rows should grow with the chat font size: {height:?} vs {default_height:?}"
+        );
+        assert_eq!(tool_row_height(None, cx), default_height);
     }
 
     #[gpui::test]

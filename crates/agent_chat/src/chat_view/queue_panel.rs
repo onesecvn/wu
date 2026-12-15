@@ -5,7 +5,7 @@ use super::{
 };
 use crate::{
     Send,
-    chat_style::{hairline, icon, ink},
+    chat_style::{chat_px, hairline, icon, ink},
     session::Prompt,
 };
 use gpui::{
@@ -183,7 +183,7 @@ impl ChatView {
                 .justify_center()
                 .rounded(px(5.))
                 .cursor_pointer()
-                .text_size(px(11.5))
+                .text_size(chat_px(11.5, cx))
                 .text_color(colors.text_muted)
                 .hover(move |style| style.bg(action_hover).text_color(colors.text))
                 .tooltip(Tooltip::text(tooltip))
@@ -206,7 +206,7 @@ impl ChatView {
                 };
                 h_flex()
                     .id(SharedString::from(format!("agent-queued-{id}")))
-                    .h(px(ROW_HEIGHT))
+                    .h(chat_px(ROW_HEIGHT, cx))
                     .flex_none()
                     .px(px(ROW_PAD_X - PANEL_PAD_X))
                     .gap(px(8.))
@@ -260,8 +260,8 @@ impl ChatView {
                             .flex_1()
                             .min_w_0()
                             .truncate()
-                            .text_size(px(QUEUE_TEXT_SIZE))
-                            .line_height(px(16.))
+                            .text_size(chat_px(QUEUE_TEXT_SIZE, cx))
+                            .line_height(chat_px(16., cx))
                             .text_color(colors.text.opacity(0.9))
                             .child(text),
                     )
@@ -324,7 +324,7 @@ impl ChatView {
                 .unwrap_or(rows.len());
             let editing_row = h_flex()
                 .id("agent-queued-editing")
-                .h(px(ROW_HEIGHT))
+                .h(chat_px(ROW_HEIGHT, cx))
                 .flex_none()
                 .px(px(ROW_PAD_X - PANEL_PAD_X))
                 .gap(px(8.))
@@ -335,7 +335,7 @@ impl ChatView {
                     div()
                         .flex_1()
                         .min_w_0()
-                        .text_size(px(QUEUE_TEXT_SIZE))
+                        .text_size(chat_px(QUEUE_TEXT_SIZE, cx))
                         .text_color(colors.text_muted)
                         .child(t!("Editing in composer")),
                 )

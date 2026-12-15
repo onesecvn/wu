@@ -1,6 +1,6 @@
 use crate::{
     AgentKind,
-    chat_style::{accent, hairline, popover_card, selected_row, text_faint, ui, wash},
+    chat_style::{accent, chat_px, hairline, popover_card, selected_row, text_faint, ui, wash},
     session::{AgentStore, ContextSnapshot},
 };
 use agent_harness::usage::UsageWindow;
@@ -71,7 +71,7 @@ fn ring_chip_content(fraction: Option<f32>, arc: Hsla, text: Hsla, cx: &App) -> 
         .gap(px(5.0))
         .h(px(24.0))
         .px(px(6.0))
-        .text_size(px(11.0))
+        .text_size(chat_px(11.0, cx))
         .text_color(text)
         .child(ring(fraction.unwrap_or(0.0), arc, cx))
         .child(label)

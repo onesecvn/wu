@@ -1,7 +1,7 @@
 use super::ChatView;
 use crate::{
     ToggleDictation,
-    chat_style::{Chip, accent, icon, ink, mix, mono_spinner, text_faint},
+    chat_style::{Chip, accent, chat_px, icon, ink, mix, mono_spinner, text_faint},
 };
 use dictation::{DictationEvent, DictationSession, ModelStatus};
 use futures::StreamExt as _;
@@ -413,7 +413,7 @@ impl ChatView {
             div()
                 .flex_none()
                 .font(super::code_font(cx))
-                .text_size(px(11.))
+                .text_size(chat_px(11., cx))
                 .text_color(if seconds + VOICE_LIMIT_WARNING_SECS >= max_seconds {
                     cx.theme().status().warning
                 } else if live {
@@ -465,8 +465,8 @@ impl ChatView {
                 .items_start()
                 .gap(px(8.))
                 .px(px(12.))
-                .text_size(px(12.))
-                .line_height(px(18.))
+                .text_size(chat_px(12., cx))
+                .line_height(chat_px(18., cx))
                 .child(
                     div()
                         .flex_none()

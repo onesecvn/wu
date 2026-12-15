@@ -8217,22 +8217,27 @@ impl Element for EditorElement {
                         max_lines,
                     } => {
                         let editor_handle = cx.entity();
+                        // Layout measures this later, outside any rem size an ancestor such as
+                        // `WithRemSize` sets now, but prepaint and paint run inside it.
+                        let rem_size = window.rem_size();
                         window.request_measured_layout(
                             Style::default(),
                             move |known_dimensions, available_space, window, cx| {
-                                editor_handle
-                                    .update(cx, |editor, cx| {
-                                        compute_auto_height_layout(
-                                            editor,
-                                            min_lines,
-                                            max_lines,
-                                            known_dimensions,
-                                            available_space.width,
-                                            window,
-                                            cx,
-                                        )
-                                    })
-                                    .unwrap_or_default()
+                                window.with_rem_size(Some(rem_size), |window| {
+                                    editor_handle
+                                        .update(cx, |editor, cx| {
+                                            compute_auto_height_layout(
+                                                editor,
+                                                min_lines,
+                                                max_lines,
+                                                known_dimensions,
+                                                available_space.width,
+                                                window,
+                                                cx,
+                                            )
+                                        })
+                                        .unwrap_or_default()
+                                })
                             },
                         )
                     }
