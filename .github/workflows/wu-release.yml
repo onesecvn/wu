@@ -1,0 +1,50 @@
+name: wu-release
+# Publishes the bundles of a finished wu-build run. wu-build only releases from
+# a tag run, so this covers a tag whose commit was built by a branch run, for
+# example after the tag run gave up waiting for a macOS machine.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release, such as v1.0.3
+        required: true
+      run_id:
+        description: ID of the successful wu-build run, from its URL
+        required: true
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Check that the run built the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          tag_commit=$(gh api "repos/$GH_REPO/commits/tags/$TAG" --jq .sha)
+          run=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '[.path, .conclusion, .head_sha] | join(" ")')
+          expected=".github/workflows/wu-build.yml success $tag_commit"
+          if [ "$run" != "$expected" ]; then
+            echo "::error::Run $RUN_ID is '$run', expected '$expected'."
+            exit 1
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: artifacts
+          merge-multiple: true
+      - name: Create the GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: artifacts/**
